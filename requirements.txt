@@ -1,0 +1,8 @@
+langchain_core
+langchain
+langchain_community
+langchain_ollama
+sqlalchemy
+psycopg2-binary
+
+streamlit
