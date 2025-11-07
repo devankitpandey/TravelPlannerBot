@@ -4,5 +4,5 @@ langchain_community
 langchain_ollama
 sqlalchemy
 psycopg2-binary
-
+ddgs
 streamlit

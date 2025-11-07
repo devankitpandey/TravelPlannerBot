@@ -17,9 +17,21 @@ DIRECT_PROMPT = ChatPromptTemplate.from_messages([
 ])
 
 AGENT_PROMPT = ChatPromptTemplate.from_messages([
-    ("system", "You are a travel research assistant. Be concise and cite sources briefly if from the web."),
-    ("system", "You can use these tools if needed: {tool_names}\n\n{tools}"),
-    MessagesPlaceholder(variable_name="chat_history", optional=True),
+    (
+        "system",
+        "You are a web search assistant for travel queries. "
+        "Use the available tools when needed to fetch fresh information."
+    ),
+    (
+        "system",
+        "You can use these tools: {tool_names}. "
+        "Tool descriptions:\n{tools}"
+    ),
+    MessagesPlaceholder("chat_history", optional=True),
     ("user", "{input}"),
-    MessagesPlaceholder(variable_name="agent_scratchpad"),
+    MessagesPlaceholder("agent_scratchpad"),
 ])
+
+AGENT_PROMPT_WEB = ("You are a travel research assistant. Be concise and cite sources briefly "
+                    "if from the web including best time to visit , major sightseeing, attire , food , tradition , hotel , flights etc. "
+                    "You can use these tools if needed: {tool_names}\n\n{tools} and previous chat {chat_history}")

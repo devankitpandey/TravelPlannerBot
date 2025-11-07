@@ -45,7 +45,7 @@ if chat_txt:
 
     llm_response = call_llm_to_proccess(lc_msg_history,chat_txt)
     with st.chat_message("ai"):
-        st.markdown(llm_response)
+        st.markdown(llm_response["output"])
 
 
 

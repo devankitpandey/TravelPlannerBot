@@ -1,7 +1,7 @@
 import os
 
 from langchain.agents import create_agent
-from langchain_classic.agents import AgentExecutor
+
 from langchain_ollama import ChatOllama
 from langchain_community.tools import DuckDuckGoSearchRun
 from langchain_core.messages import HumanMessage, AIMessage
@@ -11,9 +11,9 @@ from langgraph.graph import StateGraph
 
 from model.RouteDecision import RouteDecision
 from model.ChatState import ChatState
-from model.llm_prompts import ROUTER_PROMPT, DIRECT_PROMPT, AGENT_PROMPT
+from model.llm_prompts import ROUTER_PROMPT, DIRECT_PROMPT, AGENT_PROMPT, AGENT_PROMPT_WEB
 
-WEB_AGENT: AgentExecutor
+
 
 # Agents
 # LLM Agent
@@ -26,12 +26,13 @@ llm = get_llm()
 
 # Web agent for DDG search
 def get_ddf_agent():
-    global WEB_AGENT
-    web_agent = DuckDuckGoSearchRun()
-    tools = [web_agent]
-    agent = create_agent(llm,tools,system_prompt=AGENT_PROMPT)
-    WEB_AGENT = AgentExecutor(agent=agent,tools=tools,verbose=True)
-    return  WEB_AGENT
+
+    tool = DuckDuckGoSearchRun()
+    tools = [tool]
+
+    # AGENT_PROMPT must be the fixed ChatPromptTemplate above
+    WEB_AGENT = DuckDuckGoSearchRun()
+    return WEB_AGENT
 
 
 ROUTES = [ "direct","web_search" ]
@@ -57,7 +58,7 @@ def load_history_node(state:ChatState):
 def direct_llm_node(state : ChatState):
     llm_chain = DIRECT_PROMPT | llm
     ai_response = llm_chain.invoke({"input":state.input})
-    print(f"LLM AI Response :: {ai_response}")
+    #print(f"LLM AI Response :: {ai_response}")
     if hasattr(ai_response,"content") :
         output = ai_response.content
     else:
@@ -68,17 +69,24 @@ def direct_llm_node(state : ChatState):
 
 
 # Node 4 Web search node
-def web_search_node(state:ChatState):
-    web_search_agent =get_ddf_agent()
-    ai_response = web_search_agent.invoke({"input":state.input,"chat_history":state.history})
-    print(f"WEB AI Response :: {ai_response}")
-    if hasattr(ai_response,"content") :
-        output = ai_response.content
+
+def web_search_node(state: ChatState):
+    agent = get_ddf_agent()
+    res = agent.invoke({
+        "input": state.input,
+        "chat_history": state.history,
+    })
+
+    # Normalize result:
+    if isinstance(res, dict) and "output" in res:
+        output = res["output"]
     else:
-        output = ai_response
-    history = state.history
+        output = getattr(res, "content", str(res))
+
+    history = list(state.history or [])
     history.append(AIMessage(content=output))
-    return {"history": history,"output":output}
+
+    return {"history": history, "output": output}
 #
 # # Node 4 get weather infp
 # def weather_node(state:ChatState):
@@ -100,8 +108,12 @@ def build_graph():
     graph.add_edge("router", "load_history")
 
     def to_route(s):
-        print(s)
-        return getattr(s,"route",s["route"])
+        if hasattr(s, "model_dump"):
+            s = s.model_dump(exclude_none=True)
+        route = s.get("route")
+        if not route:
+            raise ValueError("No route Found ")
+        return route
 
     graph.add_conditional_edges("load_history", to_route, {
         "direct": "direct",
@@ -127,6 +139,6 @@ GRAPH = build_graph()
 def call_llm_to_proccess(lc_msg_history , message) -> ChatState:
     init = ChatState(input=message,history=lc_msg_history).as_dict()
     result: ChatState = GRAPH.invoke(init)
-    print(f"Result : {result}")
+    #print(f"Result : {result}")
     return result
 
